@@ -8,6 +8,7 @@ get_users
 create_user
 update_user
 delete_user
+sanitize_user
 ```
 
 ## Permissions

@@ -167,7 +167,7 @@ Mutate `headers` so the request is AWS SigV4-signed. After this returns, `header
 the `Host`, `X-Amz-Date`, `X-Amz-Content-Sha256`, and `Authorization` headers that AWS S3
 and MinIO expect.
 
-`ts` must be a UTC [`DateTime`](@ref); the timestamp is encoded as ISO 8601 basic format.
+`ts` must be a UTC `DateTime`; the timestamp is encoded as ISO 8601 basic format.
 
 This is a minimal implementation: path-style URLs only, no query parameters signed, full
 payload sha256 (no `UNSIGNED-PAYLOAD` shortcut). That covers PUT/GET/DELETE/HEAD without

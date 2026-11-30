@@ -27,7 +27,7 @@ Build an error response with the standard `{"code": ..., "message": ...}` envelo
 # Arguments
 - `::Type{<:ErrorCode}`: The stable identifier as a type tag (see [`error_code`](@ref)).
 - `message::AbstractString`: A human-readable description for logs and (optionally) UI fallback.
-- `status`: HTTP status code (passed through to [`Oxygen.json`](@extref Oxygen.Json.json)).
+- `status`: HTTP status code (passed through to `Oxygen.json`).
 
 # Returns
 An HTTP response with JSON body and the given status.

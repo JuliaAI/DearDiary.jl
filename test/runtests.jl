@@ -12,8 +12,11 @@ using Sockets
 using DuckDB
 using DBInterface
 using Tables
+using Base64
 
 using DearDiary
+# Loads the MCP extension without bringing its exports, such as `connect`, into scope.
+using ModelContextProtocol: ModelContextProtocol
 
 """
     create_test_env_file()::String
@@ -119,6 +122,8 @@ include("services/tag.jl")
 include("services/model.jl")
 include("services/modelversion.jl")
 
+include("mcp/local.jl")
+
 include("ui/app.jl")
 include("ui/server.jl")
 
@@ -129,6 +134,7 @@ DearDiary.run(; env_file=file)
 include("routes/auth.jl")
 include("routes/utils.jl")
 include("ui/auth.jl")
+include("mcp/auth.jl")
 
 DearDiary.stop()
 rm(file)
@@ -152,6 +158,7 @@ include("routes/modelversion.jl")
 include("routes/concurrency.jl")
 
 include("client/client.jl")
+include("mcp/remote.jl")
 
 DearDiary.stop()
 rm(file)

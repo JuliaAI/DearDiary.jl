@@ -34,6 +34,7 @@ makedocs(;
             "Parent and child iterations" => "guides/child-iterations.md",
             "Reproduce a past run" => "guides/reproduce-a-run.md",
             "Migrate artifacts" => "guides/migrate-artifacts.md",
+            "Work with an AI assistant" => "guides/mcp.md",
         ],
         "Running the server" => [
             "Configuration" => "server/configuration.md",
@@ -50,10 +51,15 @@ makedocs(;
             "Client and REST API" => "reference/client-and-rest.md",
             "Types and internals" => "reference/types.md",
             "Migrations" => "reference/migrations.md",
+            "Implementation" => "reference/internals.md",
+            "Dashboard implementation" => "reference/internals-dashboard.md",
             "Symbol index" => "reference/index.md",
         ],
     ],
     warnonly=[:cross_references, :missing_docs],
 )
 
-deploydocs(; repo="github.com/JuliaAI/DearDiary.jl.git", devbranch="dev")
+# Local builds have nothing to deploy to.
+if get(ENV, "CI", "") == "true"
+    deploydocs(; repo="github.com/JuliaAI/DearDiary.jl.git", devbranch="dev")
+end

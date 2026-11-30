@@ -121,6 +121,13 @@ Artifact bytes can sit inside the database, on a local filesystem, or in any
 S3-compatible store such as AWS S3, MinIO, or Cloudflare R2. `migrate_artifacts!` moves
 existing artifacts between backends while the database stays live.
 
+### Work with an AI assistant
+
+With ModelContextProtocol.jl installed, `DearDiary.run_mcp` serves DearDiary to MCP
+clients such as Claude Code. The assistant can compare runs, read training curves, log
+results, store reports, and register models, through the same rules and permissions as
+the rest of DearDiary.
+
 ## Why DearDiary?
 
 Reproducible ML depends on knowing which code, data, and environment produced each
@@ -142,6 +149,7 @@ has guides for:
 - [parent and child iterations](https://juliaai.github.io/DearDiary.jl/dev/guides/child-iterations/) for sweeps and distributed workers
 - storing artifacts on a [filesystem](https://juliaai.github.io/DearDiary.jl/dev/guides/filesystem-artifacts/) or on [S3](https://juliaai.github.io/DearDiary.jl/dev/guides/s3-artifacts/)
 - [reproducing a past run](https://juliaai.github.io/DearDiary.jl/dev/guides/reproduce-a-run/)
+- [working with an AI assistant](https://juliaai.github.io/DearDiary.jl/dev/guides/mcp/)
 - [the web dashboard](https://juliaai.github.io/DearDiary.jl/dev/server/web-ui/)
 
 ## Contributing

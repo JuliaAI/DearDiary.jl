@@ -7,6 +7,7 @@ using JSON
 # explicitly.
 using JWTs: JWT, JWKSymmetric, sign!, validate!, isvalid, claims
 using Dates
+using Base64
 using Bcrypt
 using Bonito
 using Compat
@@ -118,6 +119,25 @@ include("client/tag.jl")
 include("client/model.jl")
 include("client/modelversion.jl")
 include("client/lifecycle.jl")
+
+include("mcp/types.jl")
+include("mcp/backend.jl")
+include("mcp/utils.jl")
+include("mcp/tools/user.jl")
+include("mcp/tools/project.jl")
+include("mcp/tools/userpermission.jl")
+include("mcp/tools/experiment.jl")
+include("mcp/tools/iteration.jl")
+include("mcp/tools/parameter.jl")
+include("mcp/tools/metric.jl")
+include("mcp/tools/resource.jl")
+include("mcp/tools/tag.jl")
+include("mcp/tools/model.jl")
+include("mcp/tools/modelversion.jl")
+include("mcp/tools.jl")
+include("mcp/resources.jl")
+include("mcp/prompts.jl")
+include("mcp/server.jl")
 
 include("ui/format.jl")
 include("ui/types.jl")

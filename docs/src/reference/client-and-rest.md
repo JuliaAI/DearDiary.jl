@@ -14,3 +14,8 @@ DearDiary.APIConfig
 DearDiary.run
 DearDiary.stop
 ```
+
+## MCP server
+```@docs
+DearDiary.run_mcp
+```

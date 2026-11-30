@@ -4,6 +4,7 @@ version = "0.11.2"
 authors = ["Jose Esparza <joseesparzadc@gmail.com>"]
 
 [deps]
+Base64 = "2a0f44e3-6c83-55bd-87e4-b1978d98bd5f"
 Bcrypt = "137488db-d2e6-4fb9-97f3-1e40a263e83c"
 Bonito = "824d6782-a2ef-11e9-3a09-e5662e0c26f8"
 Compat = "34da2185-b29b-5c13-b0c7-acf172513d20"
@@ -21,8 +22,15 @@ SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
 Tables = "bd369af6-aec1-5ad0-b16a-f7cc5008161c"
 UUIDs = "cf7118a7-6976-5b1a-9a39-7adc72f591a4"
 
+[weakdeps]
+ModelContextProtocol = "c58f755f-f2a7-4f48-bf29-4e9659b78499"
+
+[extensions]
+DearDiaryModelContextProtocolExt = "ModelContextProtocol"
+
 [compat]
 Aqua = "0.8"
+Base64 = "1"
 Bcrypt = "0.1.1"
 Bonito = "4.2"
 Compat = "4.18.1"
@@ -33,6 +41,7 @@ HTTP = "1.11.0"
 JSON = "1"
 JWTs = "1"
 LibGit2 = "1"
+ModelContextProtocol = "0.7"
 Oxygen = "1"
 Pkg = "1"
 PrecompileTools = "1"
@@ -51,6 +60,7 @@ HTTP = "cd3eb016-35fb-5094-929b-558a96fad6f3"
 JWTs = "d850fbd6-035d-5a70-a269-1ca2e636ac6c"
 JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 LibGit2 = "76f85450-5226-5b5a-8eaa-529ad045b433"
+ModelContextProtocol = "c58f755f-f2a7-4f48-bf29-4e9659b78499"
 Pkg = "44cfe95a-1eb2-52ea-b672-e2afdf69b78f"
 SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
 Sockets = "6462fe0b-24de-5631-8697-dd941f90decc"
@@ -58,4 +68,4 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 UUIDs = "cf7118a7-6976-5b1a-9a39-7adc72f591a4"
 
 [targets]
-test = ["Aqua", "Bcrypt", "Compat", "HTTP", "JWTs", "JSON", "LibGit2", "Pkg", "SHA", "Sockets", "Test", "UUIDs"]
+test = ["Aqua", "Bcrypt", "Compat", "HTTP", "JWTs", "JSON", "LibGit2", "ModelContextProtocol", "Pkg", "SHA", "Sockets", "Test", "UUIDs"]

@@ -20,6 +20,20 @@ except `POST /auth` and `GET /health` require a valid `Authorization: Bearer <to
 header. Starting the server with auth enabled and the default `DEARDIARY_JWT_SECRET`
 raises an error: set a strong, unique secret first.
 
+## The built-in administrator
+
+Every database starts with an administrator whose username and password are both `default`.
+The account cannot be deleted or demoted, so change its password before other people can
+reach the server. Do it on the dashboard's `/settings` page, or with the client:
+
+```julia
+client = connect("http://127.0.0.1:9000"; username="default", password="default")
+update_user(client, client.user.id; password="a-strong-password")
+```
+
+[`run`](@ref DearDiary.run) logs a warning at startup for as long as the password is still
+`default`.
+
 ## Token flow
 
 **Sign in:** `POST /auth` with a JSON body:

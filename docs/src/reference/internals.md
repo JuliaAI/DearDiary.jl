@@ -50,6 +50,7 @@ DearDiary.compare_object_fields
 DearDiary.delete_metrics
 DearDiary.delete_parameters
 DearDiary.get_project_id
+DearDiary.has_default_password
 ```
 
 ## REST routes

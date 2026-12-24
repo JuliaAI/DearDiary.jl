@@ -28,6 +28,16 @@ get_user_by_username(username::AbstractString)::Optional{User} = fetch_by_userna
 )
 
 """
+    has_default_password()::Bool
+
+Tell whether the seeded `default` user still signs in with its original password.
+"""
+function has_default_password()::Bool
+    default_user = get_user_by_username("default")
+    return CompareHashAndPassword(default_user.password, "default")
+end
+
+"""
     get_users()::Array{User, 1}
 
 Get all [`User`](@ref).

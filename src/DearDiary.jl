@@ -286,7 +286,8 @@ Configuration is read from `env_file` (defaults to `.env`). The API binds to
 binds to `DEARDIARY_UI_HOST` and `DEARDIARY_UI_PORT` (`127.0.0.1:9001` by default).
 
 Throws an `ArgumentError` without starting anything when authentication is enabled but
-`DEARDIARY_JWT_SECRET` still holds the built-in default.
+`DEARDIARY_JWT_SECRET` still holds the built-in default. Logs a warning when authentication
+is enabled but the `default` administrator still has its original password.
 
 # Arguments
 - `env_file::String`: Path of the environment file to load.
@@ -312,6 +313,11 @@ function run(; env_file::String=".env")
     global _DEARDIARY_APICONFIG = config
 
     initialize_database(; file_name=_DEARDIARY_APICONFIG.db_file)
+    if config.enable_auth && has_default_password()
+        @warn "The `default` administrator still has its original password, so anyone who " *
+            "reaches this server can sign in. Change it in the dashboard settings or with " *
+            "update_user."
+    end
 
     @get "/health" function (::HTTP.Request)
         data = Dict(

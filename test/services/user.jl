@@ -56,6 +56,15 @@
             end
         end
 
+        @testset "default password" begin
+            default_user = DearDiary.get_user_by_username("default")
+            @test DearDiary.has_default_password()
+            DearDiary.update_user(default_user.id, "Ada", nothing, nothing, nothing)
+            @test DearDiary.has_default_password()
+            DearDiary.update_user(default_user.id, nothing, nothing, "changed", nothing)
+            @test !DearDiary.has_default_password()
+        end
+
         @testset verbose = true "delete user" begin
             missy = DearDiary.get_user_by_username("missy")
             @test DearDiary.delete_user(missy.id)

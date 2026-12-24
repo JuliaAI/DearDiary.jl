@@ -806,6 +806,8 @@ end
             @test occursin("class=\"dd-menu\"", project)
             @test occursin("action=\"/project/$(project_id)/delete\"", project)
             @test occursin("data-confirm=", project)
+            # The prompt has to work before the main script at the end of the page loads.
+            @test occursin("data-confirm", first(split(project, "<body")))
             # Members never edit projects, but create permission still lets them tag.
             member_project = page(editor, "/project/$(project_id)")
             @test !occursin("#edit-name", member_project)

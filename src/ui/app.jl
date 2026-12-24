@@ -20,6 +20,10 @@ const _UI_JS = read(joinpath(_ASSETS_DIR, "ui", "dashboard.js"), String)
 # wrong colour scheme.
 const _THEME_BOOT_JS = "try{var t=localStorage.getItem('dd-theme');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t)}}catch(e){}"
 
+# Asks before sending any form marked `data-confirm`. It is in the head so the prompt works
+# before the first button can be clicked, and does not depend on the main script.
+const _CONFIRM_JS = "document.addEventListener('submit',function(e){var q=e.target.getAttribute('data-confirm');if(q&&!window.confirm(q)){e.preventDefault()}})"
+
 # Files reachable under /static/, keyed by their relative path.
 const _STATIC_FILES = Dict{String,Tuple{String,String}}(
     "logo.svg" => (_LOGO_PATH, "image/svg+xml"),
@@ -274,6 +278,7 @@ function _render_document(
         DOM.title(page.title),
         DOM.link(; rel="icon", type="image/svg+xml", href="/favicon.ico"),
         DOM.script(_THEME_BOOT_JS),
+        DOM.script(_CONFIRM_JS),
         DOM.style(_UI_CSS),
     )
     main = if page.chrome

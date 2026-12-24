@@ -2,8 +2,8 @@
    Inlined at the end of every page by src/ui/app.jl. No dependencies.
    Responsibilities: theme toggle, sortable/filterable tables, copy buttons,
    metric charts and sparklines drawn from data-chart/data-spark JSON payloads,
-   inline editors, auto-submitting badge selects, the actions menu, confirmation
-   prompts, and the live-refresh pill. */
+   inline editors, auto-submitting badge selects, the actions menu, and the
+   live-refresh pill. */
 (function () {
   "use strict";
 
@@ -61,6 +61,19 @@
     if (attrs) Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
     return node;
   }
+  // Math.min.apply passes every value as an argument, and a long series overflows the stack.
+  function extent(values) {
+    var min = Infinity, max = -Infinity;
+    for (var i = 0; i < values.length; i++) {
+      if (values[i] < min) min = values[i];
+      if (values[i] > max) max = values[i];
+    }
+    return [min, max];
+  }
+  // Values that differ only by rounding count as equal.
+  function isFlat(min, max) {
+    return max - min <= Math.max(Math.abs(min), Math.abs(max)) * 1e-12;
+  }
   function niceStep(range, count) {
     var rough = range / Math.max(1, count - 1);
     var mag = Math.pow(10, Math.floor(Math.log10(rough)));
@@ -74,11 +87,14 @@
     if (integer) step = Math.max(1, Math.round(step));
     var start = Math.ceil(min / step) * step;
     var out = [];
-    for (var v = start; v <= max + step * 1e-9; v += step) out.push(Number(v.toFixed(10)));
+    // `v += step` would loop forever once `step` is too small to change `v`.
+    for (var i = 0; start + i * step <= max + step * 1e-9; i++) {
+      out.push(Number((start + i * step).toFixed(10)));
+    }
     return out.length ? out : [min, max];
   }
   function niceDomain(min, max, count) {
-    if (max === min) {
+    if (isFlat(min, max)) {
       var pad = Math.abs(min) * 0.05 || 0.5;
       return [min - pad, max + pad];
     }
@@ -178,6 +194,13 @@
 
   /* ---------- charts ---------- */
 
+  // A chart that cannot be drawn must not stop the rest of the script.
+  function drawEach(selector, draw) {
+    doc.querySelectorAll(selector).forEach(function (node) {
+      try { draw(node); } catch (e) { console.error(e); }
+    });
+  }
+
   function buildChart(container) {
     var spec;
     try { spec = JSON.parse(container.getAttribute("data-chart")); } catch (e) { return; }
@@ -242,9 +265,8 @@
         geometry = null;
         return;
       }
-      var xmin = Math.min.apply(null, xs), xmax = Math.max.apply(null, xs);
-      var ymin = Math.min.apply(null, ys), ymax = Math.max.apply(null, ys);
-      var yd = niceDomain(ymin, ymax, 5);
+      var xe = extent(xs), xmin = xe[0], xmax = xe[1];
+      var ye = extent(ys), yd = niceDomain(ye[0], ye[1], 5);
       if (xmin === xmax) { xmin -= 0.5; xmax += 0.5; }
       var pw = width - m.l - m.r, ph = height - m.t - m.b;
       var sx = function (x) { return m.l + (x - xmin) / (xmax - xmin) * pw; };
@@ -397,18 +419,18 @@
       }).observe(container);
     }
   }
-  doc.querySelectorAll("[data-chart]").forEach(buildChart);
+  drawEach("[data-chart]", buildChart);
 
   /* ---------- sparklines ---------- */
 
-  doc.querySelectorAll("[data-spark]").forEach(function (node) {
+  drawEach("[data-spark]", function (node) {
     var pts;
     try { pts = JSON.parse(node.getAttribute("data-spark")); } catch (e) { return; }
     pts = pts.filter(function (v) { return v !== null && isFinite(v); });
     if (pts.length < 2) return;
     var w = 100, h = 26;
-    var min = Math.min.apply(null, pts), max = Math.max.apply(null, pts);
-    if (max === min) { max += 0.5; min -= 0.5; }
+    var range = extent(pts), min = range[0], max = range[1];
+    if (isFlat(min, max)) { max += 0.5; min -= 0.5; }
     var d = pts.map(function (v, i) {
       var x = (i / (pts.length - 1)) * w;
       var y = h - 2 - (v - min) / (max - min) * (h - 4);
@@ -494,14 +516,6 @@
     var tag = (doc.activeElement || {}).tagName;
     return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
   }
-
-  /* ---------- confirmations ---------- */
-
-  doc.querySelectorAll("form[data-confirm]").forEach(function (form) {
-    form.addEventListener("submit", function (ev) {
-      if (!window.confirm(form.getAttribute("data-confirm"))) ev.preventDefault();
-    });
-  });
 
   /* ---------- live refresh ---------- */
 

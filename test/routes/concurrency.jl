@@ -87,5 +87,24 @@
             @test count(==(Integer(DearDiary.PRODUCTION)), stages) == 1
             @test count(==(Integer(DearDiary.ARCHIVED)), stages) == workers - 1
         end
+
+        @testset "no child points at a deleted parent under contention" begin
+            for _ in 1:10
+                parent_id, _ = DearDiary.create_iteration(experiment_id)
+                births = [
+                    Threads.@spawn DearDiary.create_iteration(
+                        experiment_id; parent_iteration_id=parent_id
+                    ) for _ in 1:workers
+                ]
+                deletion = Threads.@spawn DearDiary.delete_iteration(parent_id)
+                # A child created after the delete is refused, never left dangling.
+                @test all(
+                    result -> result.status in (DearDiary.Created, DearDiary.Unprocessable),
+                    fetch.(births),
+                )
+                @test fetch(deletion)
+                @test isempty(DearDiary.get_child_iterations(parent_id))
+            end
+        end
     end
 end

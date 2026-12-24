@@ -211,7 +211,8 @@
 
             DearDiary.initialize_database(; file_name=file)
             try
-                @test DearDiary.applied_versions(DearDiary.get_database()) == Set([1, 2])
+                @test DearDiary.applied_versions(DearDiary.get_database()) ==
+                    Set(m.version for m in DearDiary.MIGRATIONS)
                 model = DearDiary.get_model("m1")
                 @test model.name == "forest"
                 @test model.description == "kept"
@@ -231,8 +232,76 @@
                 # A migrated file reopens cleanly and does not migrate twice.
                 DearDiary.close_database()
                 DearDiary.initialize_database(; file_name=file)
-                @test DearDiary.applied_versions(DearDiary.get_database()) == Set([1, 2])
+                @test DearDiary.applied_versions(DearDiary.get_database()) ==
+                    Set(m.version for m in DearDiary.MIGRATIONS)
                 @test length(DearDiary.get_modelversions("m1")) == 2
+            finally
+                DearDiary.close_database()
+                rm(file)
+            end
+        end
+
+        @testset "migration 003 keeps every run and lets a logged sweep be deleted" begin
+            file = "deardiary_lineage_test.db"
+            isfile(file) && rm(file)
+            legacy = DBInterface.connect(DuckDB.DB, file)
+            DBInterface.execute(
+                legacy, DearDiary.duckdbify(DearDiary.SQL_CREATE_SCHEMA_MIGRATIONS)
+            )
+            for migration in DearDiary.MIGRATIONS[1:2]
+                for statement in migration.statements
+                    DBInterface.execute(legacy, DearDiary.duckdbify(statement))
+                end
+                DBInterface.execute(
+                    legacy,
+                    "INSERT INTO schema_migrations (version, name, applied_at) VALUES ($(migration.version), '$(migration.name)', '2026-01-01')",
+                )
+            end
+            for statement in [
+                "INSERT INTO project (id, name, created_date) VALUES ('p1', 'Legacy', '2026-01-01')",
+                "INSERT INTO experiment (id, project_id, status_id, name, created_date) VALUES ('e1', 'p1', 1, 'E', '2026-01-01')",
+                "INSERT INTO iteration (id, experiment_id, notes, created_date, end_date, status_id, julia_version, git_sha, git_dirty, entrypoint, project_toml, manifest_toml) VALUES ('driver', 'e1', 'a note', '2026-01-01', '2026-01-02', 2, '1.12.6', 'abc', 1, 'train.jl', '[deps]', 'manifest')",
+                "INSERT INTO iteration (id, experiment_id, created_date, parent_iteration_id, status_id, error_message) VALUES ('trial', 'e1', '2026-01-02', 'driver', 3, 'diverged')",
+                "INSERT INTO parameter (id, iteration_id, key, value) VALUES ('pa1', 'trial', 'max_depth', '3')",
+                "INSERT INTO metric (id, iteration_id, key, value, step, recorded_at) VALUES ('me1', 'trial', 'loss', 0.5, 7, '2026-01-02')",
+                "INSERT INTO tag (id, value) VALUES ('t1', 'baseline')",
+                "INSERT INTO iteration_tag (id, iteration_id, tag_id) VALUES ('it1', 'trial', 't1')",
+                "INSERT INTO model (id, project_id, name, created_date) VALUES ('m1', 'p1', 'forest', '2026-01-01')",
+                "INSERT INTO resource (id, experiment_id, name, created_date) VALUES ('r1', 'e1', 'w.bin', '2026-01-01')",
+                "INSERT INTO model_version (id, model_id, version, iteration_id, resource_id, stage_id, description, created_date) VALUES ('v1', 'm1', 1, 'trial', 'r1', 3, 'first', '2026-01-01')",
+            ]
+                DBInterface.execute(legacy, statement)
+            end
+            queries = [
+                "SELECT * FROM $(table) ORDER BY id" for table in
+                ("iteration", "parameter", "metric", "iteration_tag", "model_version")
+            ]
+            before = map(queries) do query
+                rows = Tables.namedtupleiterator(DBInterface.execute(legacy, query))
+                [DearDiary.row_to_dict(row) for row in rows]
+            end
+            DBInterface.close!(legacy)
+            GC.gc()
+
+            DearDiary.initialize_database(; file_name=file)
+            try
+                @test DearDiary.applied_versions(DearDiary.get_database()) ==
+                    Set(m.version for m in DearDiary.MIGRATIONS)
+                @test isequal(DearDiary.fetch_all.(queries), before)
+
+                @test DearDiary.delete_iteration("driver")
+                @test isnothing(DearDiary.get_iteration("trial").parent_iteration_id)
+                # The keys the migration kept are still enforced.
+                @test DearDiary.insert(DearDiary.Iteration, "missing").status ===
+                    DearDiary.Unprocessable
+                @test DearDiary.create_metric("missing", "loss", 0.1).status ===
+                    DearDiary.Unprocessable
+
+                DearDiary.close_database()
+                DearDiary.initialize_database(; file_name=file)
+                @test [i.id for i in DearDiary.get_iterations("e1")] == ["trial"]
+                @test DearDiary.delete_project("p1")
+                @test isnothing(DearDiary.get_project("p1"))
             finally
                 DearDiary.close_database()
                 rm(file)

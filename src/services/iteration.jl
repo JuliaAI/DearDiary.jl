@@ -91,20 +91,25 @@ function create_iteration(
         return (id=nothing, status=Unprocessable)
     end
 
-    if !(isnothing(parent_iteration_id))
-        parent = get_iteration(parent_iteration_id)
-        if (isnothing(parent)) || parent.experiment_id != experiment_id
-            return (id=nothing, status=Unprocessable)
+    # The `iteration` table has no foreign key on `parent_iteration_id`, so the service
+    # enforces it. The check and the insert run under one lock so the parent cannot be
+    # deleted in between.
+    return with_database_lock() do
+        if !(isnothing(parent_iteration_id))
+            parent = get_iteration(parent_iteration_id)
+            if (isnothing(parent)) || parent.experiment_id != experiment_id
+                return (id=nothing, status=Unprocessable)
+            end
         end
-    end
 
-    iteration_id, iteration_upsert_result = insert(
-        Iteration, experiment_id; parent_iteration_id=parent_iteration_id
-    )
-    if !(iteration_upsert_result === Created)
-        return (id=nothing, status=iteration_upsert_result)
+        iteration_id, iteration_upsert_result = insert(
+            Iteration, experiment_id; parent_iteration_id=parent_iteration_id
+        )
+        if !(iteration_upsert_result === Created)
+            return (id=nothing, status=iteration_upsert_result)
+        end
+        return (id=iteration_id, status=iteration_upsert_result)
     end
-    return (id=iteration_id, status=iteration_upsert_result)
 end
 
 """
@@ -241,20 +246,21 @@ the iteration; delete those versions first so the registry never points at a mis
 `true` if the record was successfully deleted, `false` otherwise.
 """
 function delete_iteration(id::AbstractString)::Bool
-    iteration = fetch(Iteration, id)
-    if isnothing(iteration) || !(isempty(get_modelversions(Iteration, id)))
-        return false
+    # The whole cascade runs under one lock so no request can add a child, a metric, or a
+    # model version to the iteration halfway through.
+    return with_database_lock() do
+        iteration = fetch(Iteration, id)
+        if isnothing(iteration) || !(isempty(get_modelversions(Iteration, id)))
+            return false
+        end
+
+        delete_parameters(iteration)
+        delete_metrics(iteration)
+        nullify_children(Iteration, id)
+        delete_tags(Iteration, id)
+
+        return delete(Iteration, id)
     end
-
-    delete_parameters(iteration)
-    delete_metrics(iteration)
-
-    # Detach children first: DuckDB foreign keys have no ON DELETE SET NULL action and
-    # refuse to delete a parent that is still referenced.
-    nullify_children(Iteration, id)
-    delete_tags(Iteration, id)
-
-    return delete(Iteration, id)
 end
 
 """

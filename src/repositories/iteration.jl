@@ -84,9 +84,9 @@ end
 
 delete(::Type{<:Iteration}, id::AbstractString)::Bool = delete(SQL_DELETE_ITERATION, id)
 
-# Set `parent_iteration_id = NULL` on every child of `id`. DuckDB foreign keys have no
-# `ON DELETE SET NULL` action and block deleting a still-referenced parent, so callers run
-# this before deleting a parent iteration; the children survive as standalone runs.
+# Set `parent_iteration_id = NULL` on every child of `id`. The column has no foreign key, so
+# nothing else stops a child from pointing at a missing row: callers run this before
+# deleting a parent iteration, and the children survive as standalone runs.
 function nullify_children(::Type{<:Iteration}, id::AbstractString)::Bool
     try
         execute_statement(SQL_NULLIFY_ITERATION_CHILDREN, (id=id,))

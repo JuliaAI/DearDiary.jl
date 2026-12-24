@@ -136,12 +136,12 @@ To add a new migration:
 2. In that file, define a `const MIGRATION_NNN_SHORT_NAME = Migration(NNN, "short_name", [...])` whose `statements` list the SQL to apply in order. Re-use the existing `SQL_*` constants when the change is idempotent (e.g. an `IF NOT EXISTS` rebuild) and write inline `ALTER TABLE` strings for additive column changes. DuckDB refuses to alter or rename a column that an index or a foreign key depends on, and a renamed table keeps its foreign-key bookkeeping under the old name. To change such a table, copy it aside, drop it, create it again, and refill it inside one transaction, as `002_model_name_rename.jl` does.
 3. Append the new constant to the `MIGRATIONS` vector at the bottom of `src/repositories/sql/migrations.jl`, and add the file to the ordered `include`s there.
 
-With `002` as the highest version on disk, the next migration would look like this:
+With `003` as the highest version on disk, the next migration would look like this:
 
 ```julia
-# 003_add_metric_unit.jl
-const MIGRATION_003_ADD_METRIC_UNIT = Migration(
-    3,
+# 004_add_metric_unit.jl
+const MIGRATION_004_ADD_METRIC_UNIT = Migration(
+    4,
     "add_metric_unit",
     ["ALTER TABLE metric ADD COLUMN unit TEXT NOT NULL DEFAULT ''"],
 )

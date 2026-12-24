@@ -116,6 +116,10 @@
                 project_id, DearDiary.IN_PROGRESS, "E"
             )
             iteration_id, _ = DearDiary.create_iteration(experiment_id)
+            trial_id, _ = DearDiary.create_iteration(
+                experiment_id; parent_iteration_id=iteration_id
+            )
+            DearDiary.create_metric(trial_id, "accuracy", 0.9)
             model_id, _ = DearDiary.create_model(project_id, "forest")
             DearDiary.create_modelversion(model_id, iteration_id, nothing, "v1")
             DearDiary.create_model(project_id, "empty")
@@ -124,6 +128,7 @@
             @test isnothing(DearDiary.get_project(project_id))
             @test isnothing(DearDiary.get_model(model_id))
             @test isnothing(DearDiary.get_iteration(iteration_id))
+            @test isnothing(DearDiary.get_iteration(trial_id))
             @test !DearDiary.delete_project(project_id)
         end
     end

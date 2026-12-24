@@ -56,6 +56,9 @@ const SQL_CREATE_EXPERIMENT = """
     )
     """
 
+# The baseline is frozen, so the foreign key on `parent_iteration_id` stays declared here.
+# Migration 003 rebuilds the table without it, and the service layer keeps the lineage
+# consistent instead.
 const SQL_CREATE_ITERATION = """
     CREATE TABLE IF NOT EXISTS iteration (
         id VARCHAR PRIMARY KEY DEFAULT uuid(),

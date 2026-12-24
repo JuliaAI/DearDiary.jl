@@ -175,6 +175,29 @@
             @test isnothing((DearDiary.get_experiment(experiment_id)))
         end
 
+        @testset verbose = true "delete experiment with a logged sweep" begin
+            user = DearDiary.get_user_by_username("default")
+            project_id, _ = DearDiary.create_project(user.id, "Sweep Project")
+            experiment_id, _ = DearDiary.create_experiment(
+                project_id, DearDiary.IN_PROGRESS, "Sweep"
+            )
+            driver_id, _ = DearDiary.create_iteration(experiment_id)
+            trial_id, _ = DearDiary.create_iteration(
+                experiment_id; parent_iteration_id=driver_id
+            )
+            fold_id, _ = DearDiary.create_iteration(
+                experiment_id; parent_iteration_id=trial_id
+            )
+            for iteration_id in (driver_id, trial_id, fold_id)
+                DearDiary.create_parameter(iteration_id, "max_depth", 3)
+                DearDiary.create_metric(iteration_id, "accuracy", 0.9)
+            end
+
+            @test DearDiary.delete_experiment(experiment_id)
+            @test isnothing(DearDiary.get_experiment(experiment_id))
+            @test isempty(DearDiary.get_iterations(experiment_id))
+        end
+
         @testset verbose = true "get project id" begin
             user = DearDiary.get_user_by_username("default")
             project_id, _ = DearDiary.create_project(user.id, "Test Project")

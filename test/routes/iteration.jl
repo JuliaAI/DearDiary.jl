@@ -220,6 +220,26 @@
             @test stored.error_message == "OutOfMemoryError"
         end
 
+        @testset verbose = true "delete a parent whose children logged data" begin
+            user = DearDiary.get_user_by_username("default")
+            project_id, _ = DearDiary.create_project(user.id, "Sweep")
+            experiment_id, _ = DearDiary.create_experiment(
+                project_id, DearDiary.IN_PROGRESS, "E"
+            )
+            driver_id, _ = DearDiary.create_iteration(experiment_id)
+            trial_id, _ = DearDiary.create_iteration(
+                experiment_id; parent_iteration_id=driver_id
+            )
+            DearDiary.create_metric(trial_id, "accuracy", 0.9)
+
+            response = HTTP.delete(
+                "http://127.0.0.1:9000/iteration/$(driver_id)"; status_exception=false
+            )
+            @test response.status == HTTP.StatusCodes.OK
+            @test isnothing(DearDiary.get_iteration(driver_id))
+            @test isnothing(DearDiary.get_iteration(trial_id).parent_iteration_id)
+        end
+
         @testset verbose = true "delete registered iteration returns 409" begin
             user = DearDiary.get_user_by_username("default")
             project_id, _ = DearDiary.create_project(user.id, "Registered")

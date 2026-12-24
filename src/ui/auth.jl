@@ -121,8 +121,10 @@ _query(request::HTTP.Request)::Dict{String,String} = Dict{String,String}(
 )
 
 # Only same-origin paths survive, so a crafted `next` cannot bounce a user elsewhere.
+# Browsers read `\` as `/` and drop tabs and newlines, so `/\host` means `//host` to them.
 function _safe_next(target::Optional{AbstractString})::String
     isnothing(target) && return "/"
+    (isvalid(target) && !any(c -> c == '\\' || iscntrl(c), target)) || return "/"
     (startswith(target, "/") && !startswith(target, "//")) || return "/"
     return String(target)
 end

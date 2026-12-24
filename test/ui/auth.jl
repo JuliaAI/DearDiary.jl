@@ -75,6 +75,22 @@ end
             ))
             @test again.status == 303
 
+            crafted = DearDiary._handle_login((
+                request=HTTP.Request(
+                    "GET", "/login?next=%2F%5Cevil.example", ["Cookie" => cookie]
+                ),
+            ))
+            @test HTTP.header(crafted, "Location") == "/"
+            posted = DearDiary._handle_login((
+                request=HTTP.Request(
+                    "POST",
+                    "/login",
+                    ["Content-Type" => "application/x-www-form-urlencoded"],
+                    "username=default&password=default&next=%2F%5Cevil.example",
+                ),
+            ))
+            @test HTTP.header(posted, "Location") == "/"
+
             csrf = DearDiary._csrf_token(signed_in)
             logout = DearDiary._handle_logout((
                 request=HTTP.Request(

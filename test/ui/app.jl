@@ -474,7 +474,19 @@ _ui_location(response) = HTTP.header(response, "Location")
         @test DearDiary._safe_next(nothing) == "/"
         @test DearDiary._safe_next("//evil.example") == "/"
         @test DearDiary._safe_next("https://evil.example") == "/"
+        @testset "next=$(repr(next))" for next in (
+            "/\\evil.example",
+            "/\\/evil.example",
+            "/\t/evil.example",
+            "/\t\\evil.example",
+            "/\n/evil.example",
+            "/\r/evil.example",
+            "/\xff",
+        )
+            @test DearDiary._safe_next(next) == "/"
+        end
         @test DearDiary._safe_next("/project/abc") == "/project/abc"
+        @test DearDiary._safe_next("/project/ñ b?tab=runs") == "/project/ñ b?tab=runs"
         @test DearDiary._login_url("/") == "/login"
         @test DearDiary._login_url("/project/a b") == "/login?next=%2Fproject%2Fa%20b"
         @test DearDiary._form_fields(

@@ -49,7 +49,7 @@ All settings are read from the env file at startup. The table below lists every
 | `DEARDIARY_DB_FILE` | `deardiary.db` | Path to the DuckDB database file. Created on first run if absent. |
 | `DEARDIARY_JWT_SECRET` | `deardiary_secret` | Secret used to sign and verify JWTs. Replace with a strong random value before enabling auth. |
 | `DEARDIARY_ENABLE_AUTH` | `false` | Set `true` to require bearer tokens on every request except `POST /auth` and `GET /health`, and a sign-in on the dashboard. |
-| `DEARDIARY_CORS_ORIGINS` | `*` | Comma-separated list of allowed browser origins. `*` permits any origin. |
+| `DEARDIARY_CORS_ORIGINS` | _(empty)_ | Comma-separated origins of the web apps that may call the REST API from a browser. `*` allows any. See [Web apps on other origins](@ref). |
 | `DEARDIARY_ARTIFACT_BACKEND` | `inline` | Storage backend for artifact bytes: `inline` (stored in the database), `filesystem`, or `s3`. |
 | `DEARDIARY_ARTIFACT_FS_ROOT` | `<cwd>/deardiary_artifacts` | Root directory for the `filesystem` backend. Created on first write. Ignored for other backends. |
 | `DEARDIARY_ARTIFACT_S3_BUCKET` | _(empty)_ | S3 bucket name. Required for the `s3` backend. |
@@ -60,6 +60,24 @@ All settings are read from the env file at startup. The table below lists every
 | `DEARDIARY_ENABLE_UI` | `true` | Set `false` to skip booting the embedded dashboard. The REST API continues to run. |
 | `DEARDIARY_UI_HOST` | `127.0.0.1` | Address the dashboard binds to. |
 | `DEARDIARY_UI_PORT` | `9001` | Port the dashboard listens on. |
+
+## Web apps on other origins
+
+When a page calls a server other than its own, the browser sends the page's origin along.
+The REST API answers `403 ORIGIN_NOT_ALLOWED` and does nothing else if that origin is not in
+`DEARDIARY_CORS_ORIGINS`. List the origin of each web app that calls the API, with its
+scheme and port and no trailing slash:
+
+```text
+DEARDIARY_CORS_ORIGINS=https://app.example.com,http://localhost:5173
+```
+
+The dashboard, the Julia client, the MCP server, and tools such as `curl` need no entry.
+
+!!! warning
+    `DEARDIARY_CORS_ORIGINS=*` allows every web page. With authentication off, any page that
+    reaches the server can then read, change, and delete your projects. `run` logs a warning
+    when it starts with both.
 
 ## Example `.env` file
 

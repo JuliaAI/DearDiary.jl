@@ -9,8 +9,8 @@ Fields
 - `db_file::String`: The path to the DuckDB database file.
 - `jwt_secret::String`: The JWT secret for authentication.
 - `enable_auth::Bool`: Whether to enable authentication or not.
-- `cors_origins::Vector{String}`: Browser origins allowed to call the API. Use `["*"]`
-  to allow any origin (default in development).
+- `cors_origins::Vector{String}`: Origins of the web apps that may call the API from a
+  browser. Empty by default. `["*"]` allows any origin.
 - `artifact_backend::String`: Which [`AbstractArtifactStore`](@ref) backend handles
   [`Resource`](@ref) bytes. One of `"inline"` (default, bytes stored inline in the DB),
   `"filesystem"`, or `"s3"`. Selected at server startup by the `DEARDIARY_ARTIFACT_BACKEND`

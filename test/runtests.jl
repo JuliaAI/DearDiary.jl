@@ -145,6 +145,7 @@ file = create_test_env_file()
 DearDiary.run(; env_file=file)
 
 include("routes/health.jl")
+include("routes/cors.jl")
 include("routes/user.jl")
 include("routes/project.jl")
 include("routes/userpermission.jl")

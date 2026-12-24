@@ -15,6 +15,7 @@ error_code(::Type{UserNotFound})::String = "USER_NOT_FOUND"
 error_code(::Type{AdminRequired})::String = "ADMIN_REQUIRED"
 error_code(::Type{SameUserRequired})::String = "SAME_USER_REQUIRED"
 error_code(::Type{ProjectPermissionRequired})::String = "PROJECT_PERMISSION_REQUIRED"
+error_code(::Type{OriginNotAllowed})::String = "ORIGIN_NOT_ALLOWED"
 error_code(::Type{Conflict})::String = "CONFLICT"
 error_code(::Type{InvalidPayload})::String = "INVALID_PAYLOAD"
 error_code(::Type{ServerError})::String = "SERVER_ERROR"
@@ -76,6 +77,45 @@ Return the uppercase string name of an [`UpsertResult`](@ref) type.
 """
 function Base.String(::Type{T})::String where {T<:UpsertResult}
     return uppercase(String(nameof(T)))
+end
+
+"""
+    CorsMiddleware(handle::Function)::Function
+
+Middleware that answers web pages only when they come from an origin in `cors_origins` or
+from the API's own address. Other pages get `403 ORIGIN_NOT_ALLOWED`.
+
+The request is refused before it is handled, because browsers send a plain `POST` without
+asking first and CORS headers only hide its response. Clients that are not browsers send no
+`Origin` header and pass through.
+"""
+function CorsMiddleware(handle::Function)::Function
+    function (request::HTTP.Request)
+        global _DEARDIARY_APICONFIG
+        any_origin = "*" in _DEARDIARY_APICONFIG.cors_origins
+        origin = any_origin ? "*" : String(HTTP.header(request, "Origin"))
+        if origin in _DEARDIARY_APICONFIG.cors_origins
+            cors = Cors(;
+                allowed_origins=[origin],
+                allowed_headers=["Authorization", "Content-Type"],
+                allowed_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+                allow_credentials=(!any_origin),
+                max_age=600,
+                extra_headers=any_origin ? Pair{String,String}[] : ["Vary" => "Origin"],
+            )
+            return cors(handle)(request)
+        end
+
+        is_own_page = endswith(origin, "://" * HTTP.header(request, "Host"))
+        if !(isempty(origin) || is_own_page)
+            return error_response(
+                OriginNotAllowed,
+                "This origin is not in DEARDIARY_CORS_ORIGINS";
+                status=HTTP.StatusCodes.FORBIDDEN,
+            )
+        end
+        return handle(request)
+    end
 end
 
 """

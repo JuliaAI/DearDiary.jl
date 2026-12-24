@@ -305,6 +305,10 @@ function run(; env_file::String=".env")
             ),
         )
     end
+    if !config.enable_auth && "*" in config.cors_origins
+        @warn "DEARDIARY_CORS_ORIGINS is * and authentication is off, so any web page that " *
+            "reaches this server can read and change its data."
+    end
     global _DEARDIARY_APICONFIG = config
 
     initialize_database(; file_name=_DEARDIARY_APICONFIG.db_file)
@@ -331,18 +335,11 @@ function run(; env_file::String=".env")
     setup_modelversion_routes()
     setup_auth_routes()
 
-    cors = Cors(;
-        allowed_origins=_DEARDIARY_APICONFIG.cors_origins,
-        allowed_headers=["Authorization", "Content-Type"],
-        allowed_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_credentials=(!("*" in _DEARDIARY_APICONFIG.cors_origins)),
-        max_age=600,
-    )
     serveparallel(;
         host=_DEARDIARY_APICONFIG.host,
         port=_DEARDIARY_APICONFIG.port,
         async=true,
-        middleware=[cors, AuthMiddleware],
+        middleware=[CorsMiddleware, AuthMiddleware],
     )
     @info "DearDiary server running on $(_DEARDIARY_APICONFIG.host):$(_DEARDIARY_APICONFIG.port)"
 

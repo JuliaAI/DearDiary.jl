@@ -18,6 +18,28 @@
 
         config = (DearDiary.load_config(file))
         @test config.host == "127.0.0.1"
+        @test isempty(config.cors_origins)
+    end
+
+    @testset "allowed origins" begin
+        path = joinpath(mktempdir(), ".env")
+        for (value, origins) in (
+            "" => String[],
+            "*" => ["*"],
+            "https://app.example.com, http://localhost:5173" =>
+                ["https://app.example.com", "http://localhost:5173"],
+        )
+            write(path, "DEARDIARY_CORS_ORIGINS=$value\n")
+            @test DearDiary.load_config(path).cors_origins == origins
+        end
+    end
+
+    @testset "the sample file holds the defaults" begin
+        sample = DearDiary.load_config(joinpath(pkgdir(DearDiary), ".env.sample"))
+        defaults = DearDiary.load_config("")
+        for field in fieldnames(DearDiary.APIConfig)
+            @test getfield(sample, field) == getfield(defaults, field)
+        end
     end
 end
 

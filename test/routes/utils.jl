@@ -24,6 +24,7 @@
             (DearDiary.AdminRequired, "ADMIN_REQUIRED"),
             (DearDiary.SameUserRequired, "SAME_USER_REQUIRED"),
             (DearDiary.ProjectPermissionRequired, "PROJECT_PERMISSION_REQUIRED"),
+            (DearDiary.OriginNotAllowed, "ORIGIN_NOT_ALLOWED"),
             (DearDiary.Conflict, "CONFLICT"),
             (DearDiary.InvalidPayload, "INVALID_PAYLOAD"),
             (DearDiary.ServerError, "SERVER_ERROR"),
@@ -41,6 +42,26 @@
     end
 
     @with_deardiary_test_db begin
+        @testset verbose = true "cors middleware runs before authentication" begin
+            origin = "https://app.example.com"
+            listed = DearDiary._DEARDIARY_APICONFIG.cors_origins
+            send(method) = HTTP.request(
+                method,
+                "http://127.0.0.1:9000/project/",
+                ["Origin" => origin];
+                status_exception=false,
+            )
+            @test send("GET").status == HTTP.StatusCodes.FORBIDDEN
+
+            push!(listed, origin)
+            preflight, unsigned = send("OPTIONS"), send("GET")
+            empty!(listed)
+            @test preflight.status == HTTP.StatusCodes.OK
+            @test unsigned.status == HTTP.StatusCodes.UNAUTHORIZED
+            # Without this header the app could not read why it was turned away.
+            @test HTTP.header(unsigned, "Access-Control-Allow-Origin") == origin
+        end
+
         @testset verbose = true "admin required middleware" begin
             @testset verbose = true "as an admin" begin
                 payload = JSON.json(Dict("username" => "default", "password" => "default"))

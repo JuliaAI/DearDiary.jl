@@ -15,7 +15,7 @@ function load_config(file::AbstractString)::APIConfig
     db_file = "deardiary.db"
     jwt_secret = "deardiary_secret"
     enable_auth = false
-    cors_origins = ["*"]
+    cors_origins = String[]
     artifact_backend = "inline"
     artifact_fs_root = joinpath(pwd(), "deardiary_artifacts")
     artifact_s3_bucket = ""
@@ -53,7 +53,7 @@ function load_config(file::AbstractString)::APIConfig
         end
 
         cors_origins = if haskey(env_vars, "DEARDIARY_CORS_ORIGINS")
-            collect(string.(strip.(split(env_vars["DEARDIARY_CORS_ORIGINS"], ','))))
+            filter(!isempty, string.(strip.(split(env_vars["DEARDIARY_CORS_ORIGINS"], ','))))
         else
             cors_origins
         end

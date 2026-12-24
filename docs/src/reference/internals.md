@@ -58,6 +58,7 @@ Route registration, middlewares, and helpers that turn service results into HTTP
 ```@docs
 Base.String(::Type{T}) where {T<:DearDiary.UpsertResult}
 DearDiary.AdminRequiredMiddleware
+DearDiary.CorsMiddleware
 DearDiary.error_response
 DearDiary.find
 DearDiary.get_status_by_upsert_result

@@ -82,6 +82,14 @@ HTTP `403 Forbidden`.
 struct ProjectPermissionRequired <: ErrorCode end
 
 """
+    OriginNotAllowed <: ErrorCode
+
+A web page sent the request and its origin is not in `DEARDIARY_CORS_ORIGINS`. Pairs with
+HTTP `403 Forbidden`.
+"""
+struct OriginNotAllowed <: ErrorCode end
+
+"""
     Conflict <: ErrorCode
 
 The request clashes with existing state: a unique constraint is violated, or a delete is

@@ -4,7 +4,8 @@
 
 `DEARDIARY_ENABLE_AUTH` defaults to `false`. In this mode the server's
 `AuthMiddleware` does not inspect any token. Every request is processed as the
-seeded `default` admin user. No credentials are needed.
+seeded `default` admin user. No credentials are needed. Web pages on other origins are
+refused until you list them; see [Web apps on other origins](@ref).
 
 Connect without a username or password:
 

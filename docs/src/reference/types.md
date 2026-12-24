@@ -70,6 +70,7 @@ DearDiary.UserNotFound
 DearDiary.AdminRequired
 DearDiary.SameUserRequired
 DearDiary.ProjectPermissionRequired
+DearDiary.OriginNotAllowed
 DearDiary.Conflict
 DearDiary.InvalidPayload
 DearDiary.ServerError

@@ -51,7 +51,8 @@ project.
 """
 function get_child_iterations(client::Client, parent_id::AbstractString)::Array{Iteration,1}
     response = _request(client, "GET", "/iteration/$parent_id/children")
-    return [Iteration(item) for item in _json(response)]
+    decoded = JSON.parse(String(response.body))
+    return [Iteration(item) for item in decoded]
 end
 
 """

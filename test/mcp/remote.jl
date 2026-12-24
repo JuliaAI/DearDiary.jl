@@ -36,6 +36,20 @@
             @test last(points)["step"] == 250
         end
 
+        @testset "child iterations" begin
+            @test isempty(
+                result("get_iteration", "iteration_id" => iteration_id)["child_iteration_ids"],
+            )
+            child_id = result(
+                "create_iteration",
+                "experiment_id" => experiment_id,
+                "parent_iteration_id" => iteration_id,
+            )["iteration"]["id"]
+            outcome = call("get_iteration", "iteration_id" => iteration_id)
+            @test !outcome.is_error
+            @test outcome.result["child_iteration_ids"] == [child_id]
+        end
+
         @testset "writes go through the client" begin
             parameters = Dict{String,Any}("lr" => 0.01, "optimizer" => "adam")
             @test length(

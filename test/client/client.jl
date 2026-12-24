@@ -304,6 +304,28 @@
             @test get_iteration(client, iter2.id) isa DearDiary.Iteration
         end
 
+        @testset "child iterations" begin
+            project_id = create_project(client, "Children Project")
+            experiment_id = create_experiment(
+                client, project_id, DearDiary.IN_PROGRESS, "Children Exp"
+            )
+            parent = create_iteration(client, experiment_id)
+            childless = get_child_iterations(client, parent.id)
+            @test childless isa Array{DearDiary.Iteration,1}
+            @test isempty(childless)
+
+            trials = [
+                create_iteration(client, experiment_id; parent_iteration_id=parent.id) for
+                _ in 1:2
+            ]
+            create_iteration(client, experiment_id; parent_iteration_id=trials[1].id)
+
+            children = get_child_iterations(client, parent.id)
+            @test children isa Array{DearDiary.Iteration,1}
+            @test Set(child.id for child in children) == Set(trial.id for trial in trials)
+            @test all(child -> child.parent_iteration_id == parent.id, children)
+        end
+
         @testset "parameter overloads + CRUD" begin
             project_id = create_project(client, "ParamCRUD Project")
             experiment_id = create_experiment(

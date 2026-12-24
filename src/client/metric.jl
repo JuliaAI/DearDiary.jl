@@ -63,7 +63,7 @@ function create_metric(
         "/metric/iteration/$iteration_id";
         body=Dict(
             "key" => key,
-            "value" => Float64(value),
+            "value" => lower_float(Float64(value)),
             "step" => step,
             "recorded_at" => (isnothing(recorded_at)) ? nothing : (string(recorded_at)),
         ),
@@ -95,7 +95,9 @@ function log_metrics(
     step::Optional{Integer}=nothing,
     recorded_at::Optional{DateTime}=nothing,
 )::Array{String,1}
-    items = [Dict("key" => String(k), "value" => Float64(v)) for (k, v) in metrics]
+    items = [
+        Dict("key" => String(k), "value" => lower_float(Float64(v))) for (k, v) in metrics
+    ]
     response = _request(
         client,
         "POST",
@@ -129,7 +131,7 @@ function update_metric(
         "/metric/$id";
         body=Dict(
             "key" => key,
-            "value" => (isnothing(value)) ? nothing : (Float64(value)),
+            "value" => (isnothing(value)) ? nothing : (lower_float(Float64(value))),
             "step" => step,
             "recorded_at" => (isnothing(recorded_at)) ? nothing : (string(recorded_at)),
         ),

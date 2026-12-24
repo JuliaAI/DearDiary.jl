@@ -88,6 +88,15 @@ struct PaginatedResponse{T} <: ResultType
     offset::Int64
 end
 
+# JSON has no NaN or Inf, so they travel as the strings ProtoJSON uses for them.
+function lower_float(x::Float64)::Union{Float64,String}
+    isfinite(x) && return x
+    isnan(x) && return "NaN"
+    return x > 0 ? "Infinity" : "-Infinity"
+end
+lift_float(x::AbstractString)::Float64 = parse(Float64, x)
+lift_float(x)::Float64 = convert(Float64, x)
+
 abstract type KeyConversionTrait end
 struct WithSymbolKeys <: KeyConversionTrait end
 struct WithStringKeys <: KeyConversionTrait end
@@ -150,6 +159,7 @@ function type_from_dict(::Type{T}, data::AbstractDict)::T where {T}
         end
 
         try
+            field_type === Float64 && return lift_float(value)
             return convert(field_type, value)
         catch e
             throw(

@@ -1,5 +1,5 @@
 # A metric's final value is the one at its highest step, the latest recorded on a tie.
-function _mcp_final_metrics(metrics::AbstractVector{Metric})::Dict{String,Float64}
+function _mcp_final_metrics(metrics::AbstractVector{Metric})::Dict{String,Any}
     latest = Dict{String,Metric}()
     for metric in metrics
         current = get(latest, metric.key, nothing)
@@ -8,7 +8,7 @@ function _mcp_final_metrics(metrics::AbstractVector{Metric})::Dict{String,Float6
             latest[metric.key] = metric
         end
     end
-    return Dict(key => metric.value for (key, metric) in latest)
+    return Dict{String,Any}(key => lower_float(metric.value) for (key, metric) in latest)
 end
 
 function _mcp_tool_list_metrics(target::Tuple, args::AbstractDict)
@@ -33,7 +33,7 @@ function _mcp_tool_get_metric_history(target::Tuple, args::AbstractDict)
         "points" => [
             Dict{String,Any}(
                 "step" => metric.step,
-                "value" => metric.value,
+                "value" => lower_float(metric.value),
                 "recorded_at" => string(metric.recorded_at),
             ) for metric in metrics
         ],

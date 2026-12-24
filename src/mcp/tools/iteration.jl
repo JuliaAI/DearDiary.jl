@@ -24,8 +24,10 @@ function _mcp_tool_get_iteration(target::Tuple, args::AbstractDict)
     summary = Dict{String,Any}()
     for key in unique(metric.key for metric in metrics)
         values = [metric.value for metric in metrics if metric.key == key]
+        finite = filter(isfinite, values)
+        lo, hi = isempty(finite) ? (nothing, nothing) : extrema(finite)
         summary[key] = Dict{String,Any}(
-            "points" => length(values), "min" => minimum(values), "max" => maximum(values)
+            "points" => length(values), "min" => lo, "max" => hi
         )
     end
     for (key, value) in _mcp_final_metrics(metrics)
@@ -163,8 +165,9 @@ function _mcp_iteration_tools()::Vector{MCPToolSpec}
         _mcp_tool_spec(
             "get_iteration",
             "Get one iteration in detail: status, parameters, a summary of each metric " *
-            "(points, min, max, final), notes, the captured error, tags, child " *
-            "iterations, and the Julia version, git commit, and entrypoint it ran with.",
+            "(points, min and max of the finite values, final), notes, the captured " *
+            "error, tags, child iterations, and the Julia version, git commit, and " *
+            "entrypoint it ran with.",
             :read,
             _mcp_tool_get_iteration,
             _mcp_id_arg("iteration");

@@ -66,4 +66,20 @@
 
         @test_throws ArgumentError DearDiary.type_from_dict(DateType, dict)
     end
+
+    @testset verbose = true "NaN and infinite values travel as strings" begin
+        date = DateTime(2026)
+        for (value, sent) in
+            ((NaN, "NaN"), (Inf, "Infinity"), (-Inf, "-Infinity"), (0.1, 0.1))
+            metric = DearDiary.Metric("id", "iteration", "loss", value, 3, date)
+            decoded = JSON.parse(JSON.json(metric), Dict{String,Any})
+
+            @test decoded["value"] == sent
+            @test DearDiary.Metric(decoded) === metric
+        end
+
+        dict = Dict("a" => 1, "b" => "test", "c" => "not a float")
+
+        @test_throws ArgumentError DearDiary.type_from_dict(TestType, dict)
+    end
 end

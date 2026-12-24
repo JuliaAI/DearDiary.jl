@@ -73,6 +73,8 @@ function _mcp_record(x::T)::Dict{String,Any} where {T<:ResultType}
             record[replace(string(name), "_id" => "")] = _enum_label(enums[name], value)
         elseif value isa DateTime
             record[string(name)] = string(value)
+        elseif value isa Float64
+            record[string(name)] = lower_float(value)
         else
             record[string(name)] = value
         end

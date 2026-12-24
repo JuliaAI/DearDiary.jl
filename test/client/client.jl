@@ -476,6 +476,38 @@
             @test [m.step for m in rolling] == [0, 1]
         end
 
+        @testset "a loss that diverges does not stop the run" begin
+            project_id = create_project(client, "Diverged Project")
+            experiment_id = create_experiment(
+                client, project_id, DearDiary.IN_PROGRESS, "Diverged Experiment"
+            )
+
+            iteration_id = with_iteration(client, experiment_id) do iter
+                ids = [create_metric(client, iter.id, "loss", v) for v in (1, NaN, Inf, -Inf)]
+                log_metrics(client, iter.id, Dict("grad_norm" => Inf32))
+                update_metric(client, first(ids); value=NaN)
+                # A rename sends no value, so the stored one stays.
+                update_metric(client, last(ids); key="last_loss")
+                iter.id
+            end
+
+            @test get_iteration(client, iteration_id).status_id ==
+                Integer(DearDiary.SUCCEEDED)
+            logged = Dict(
+                (m.key, m.step) => m.value for m in get_metrics(client, iteration_id)
+            )
+            @test isequal(
+                logged,
+                Dict(
+                    ("loss", 0) => NaN,
+                    ("loss", 1) => NaN,
+                    ("loss", 2) => Inf,
+                    ("last_loss", 3) => -Inf,
+                    ("grad_norm", 0) => Inf,
+                ),
+            )
+        end
+
         @testset "ClientError on locked iteration" begin
             project_id = create_project(client, "Locked Project")
             experiment_id = create_experiment(

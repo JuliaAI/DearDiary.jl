@@ -125,6 +125,33 @@
         ).is_error
     end
 
+    @testset "a run that diverged" begin
+        id = result("create_iteration", "experiment_id" => experiment_id)["iteration"]["id"]
+        for (step, loss) in enumerate((0.9, 0.4, NaN, Inf))
+            metrics = Dict{String,Any}("loss" => loss, "grad_norm" => Inf)
+            call("log_metrics", "iteration_id" => id, "metrics" => metrics, "step" => step)
+        end
+        sent = [0.9, 0.4, "NaN", "Infinity"]
+
+        metrics = result("list_metrics", "iteration_id" => id, "key" => "loss")["metrics"]
+        @test [metric["value"] for metric in metrics] == sent
+        history = result("get_metric_history", "iteration_id" => id, "key" => "loss")
+        @test [point["value"] for point in history["points"]] == sent
+        @test result("get_iteration", "iteration_id" => id)["metrics"] == Dict(
+            "loss" =>
+                Dict("points" => 4, "min" => 0.4, "max" => 0.9, "final" => "Infinity"),
+            "grad_norm" => Dict(
+                "points" => 4, "min" => nothing, "max" => nothing, "final" => "Infinity"
+            ),
+        )
+        summary = last(
+            result("list_iterations", "experiment_id" => experiment_id)["iterations"]
+        )
+        @test summary["final_metrics"] ==
+            Dict("loss" => "Infinity", "grad_norm" => "Infinity")
+        call("delete_iteration", "iteration_id" => id)
+    end
+
     @testset "artifacts" begin
         text = result(
             "create_artifact",

@@ -45,6 +45,10 @@ A [`Metric`](@ref DearDiary.Metric) is a named floating-point measurement. Repea
 form a series indexed by `step`, so a training script can record a loss curve across epochs
 in a single iteration.
 
+`NaN` and infinite values are stored too, so a loss that diverges does not interrupt the
+run. JSON has no numbers for them. REST responses and MCP results carry them as the strings
+`"NaN"`, `"Infinity"`, and `"-Infinity"`, and REST requests accept the same strings.
+
 ## Resources
 
 A [`Resource`](@ref DearDiary.Resource) stores artifact bytes (model checkpoints, plots, data files) attached

@@ -174,5 +174,45 @@
             @test all(m -> m.step == 12, fetched)
             @test all(m -> m.recorded_at == DateTime(2025, 3, 4, 18, 31, 0), fetched)
         end
+
+        @testset verbose = true "NaN and infinite values travel as strings" begin
+            url = "http://127.0.0.1:9000/metric"
+            send(method, path, payload) = HTTP.request(
+                method, url * path; body=JSON.json(payload), status_exception=false
+            )
+            decode(response) = JSON.parse(String(response.body), Dict{String,Any})
+
+            created = send(
+                "POST", "/iteration/$(iteration_id)", Dict("key" => "a", "value" => "NaN")
+            )
+            @test created.status == HTTP.StatusCodes.CREATED
+            diverged_id = decode(created)["metric_id"]
+            @test isnan(DearDiary.get_metric(diverged_id).value)
+
+            items = [
+                Dict("key" => "b", "value" => "Infinity"),
+                Dict("key" => "c", "value" => "-Infinity"),
+            ]
+            batch = send(
+                "POST", "/iteration/$(iteration_id)/batch", Dict("metrics" => items)
+            )
+            @test batch.status == HTTP.StatusCodes.CREATED
+
+            page = HTTP.get("$(url)/iteration/$(iteration_id)"; status_exception=false)
+            @test page.status == HTTP.StatusCodes.OK
+            sent = Dict(item["key"] => item["value"] for item in decode(page)["data"])
+            @test [sent[key] for key in ("a", "b", "c")] == ["NaN", "Infinity", "-Infinity"]
+
+            updated = send("PATCH", "/$(diverged_id)", Dict("value" => "Infinity"))
+            @test updated.status == HTTP.StatusCodes.OK
+            response = HTTP.get("$(url)/$(diverged_id)"; status_exception=false)
+            @test response.status == HTTP.StatusCodes.OK
+            @test decode(response)["value"] == "Infinity"
+
+            refused = send(
+                "POST", "/iteration/$(iteration_id)", Dict("key" => "a", "value" => "high")
+            )
+            @test refused.status == HTTP.StatusCodes.BAD_REQUEST
+        end
     end
 end

@@ -34,12 +34,24 @@ stored directly in the `resource.data` column alongside the rest of the metadata
 or numerous artifacts, `filesystem` or `s3` keeps the database file small.
 
 The concrete backend types are [`InlineStore`](@ref DearDiary.InlineStore), [`FilesystemStore`](@ref DearDiary.FilesystemStore), and
-[`S3Store`](@ref DearDiary.S3Store). Service code calls [`current_artifact_store`](@ref DearDiary.current_artifact_store) to get the active
-store without knowing which backend is configured.
+[`S3Store`](@ref DearDiary.S3Store). New bytes go to
+[`current_artifact_store`](@ref DearDiary.current_artifact_store), the configured backend.
+Stored bytes are reached through [`artifact_store_for`](@ref DearDiary.artifact_store_for),
+the backend that holds them.
 
 Each [`Resource`](@ref DearDiary.Resource) row records the backend that holds its bytes (the `backend` field)
 and a canonical URI (`uri`). The inline backend leaves `uri` empty; external backends set
 it to a `file:///...` or `s3://...` path.
+
+## Switching backends
+
+`DEARDIARY_ARTIFACT_BACKEND` decides where new bytes are written. Artifacts stored before a
+switch stay where they are and can still be read, replaced, and deleted. Replacing an
+artifact's content writes the new bytes to the configured backend and removes the old copy.
+
+After moving away from `s3`, keep the `DEARDIARY_ARTIFACT_S3_*` settings until no artifact
+is left in a bucket. Without them, DearDiary cannot read those artifacts. Deleting or
+replacing one still works, but its object stays in the bucket and its URI is logged.
 
 ## Migrating between backends
 
@@ -54,6 +66,7 @@ DearDiary.migrate_artifacts!()
 ```
 
 The pass is idempotent: already-migrated rows are skipped, and rows that fail are left
-untouched so a re-run picks up where it stopped.
+untouched so a re-run picks up where it stopped. The server can stay in use meanwhile. An
+artifact that is replaced while its bytes are being copied keeps the new content.
 
 For the full walkthrough see [Migrate artifacts between backends](@ref).

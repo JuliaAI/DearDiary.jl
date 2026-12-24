@@ -307,5 +307,52 @@
                 rm(file)
             end
         end
+
+        @testset "migration 004 labels every artifact with the backend that holds it" begin
+            file = "deardiary_backend_label_test.db"
+            isfile(file) && rm(file)
+            DearDiary.initialize_database(; file_name=file)
+            try
+                user = DearDiary.get_user_by_username("default")
+                project_id, _ = DearDiary.create_project(user.id, "Labels")
+                experiment_id, _ = DearDiary.create_experiment(
+                    project_id, DearDiary.IN_PROGRESS, "E"
+                )
+                iteration_id, _ = DearDiary.create_iteration(experiment_id)
+                model_id, _ = DearDiary.create_model(project_id, "forest")
+                # The label each row carries, its URI, and the label it should end up with.
+                expected = map([
+                    ("inline", "", "inline"),
+                    ("filesystem", "", "inline"),
+                    ("s3", "", "inline"),
+                    ("inline", "file:///artifacts/ab/abcd", "filesystem"),
+                    ("s3", "file://artifacts/ab/abcd", "filesystem"),
+                    ("filesystem", "file:///artifacts/cd/cdef", "filesystem"),
+                    ("inline", "s3://bucket/ab/abcd", "s3"),
+                    ("s3", "s3://bucket/cd/cdef", "s3"),
+                ]) do (label, uri, repaired)
+                    id, _ = DearDiary.create_resource(experiment_id, "w.bin", UInt8[1, 2])
+                    DearDiary.create_modelversion(model_id, iteration_id, id, "v")
+                    DearDiary.update(DearDiary.Resource, id; backend=label, uri=uri)
+                    id => repaired
+                end
+                query = "SELECT * EXCLUDE (backend) FROM resource ORDER BY id"
+                before = DearDiary.fetch_all(query)
+                DearDiary.execute_statement(
+                    "DELETE FROM schema_migrations WHERE version = 4"
+                )
+
+                DearDiary.close_database()
+                DearDiary.initialize_database(; file_name=file)
+                @test DearDiary.applied_versions(DearDiary.get_database()) ==
+                    Set(m.version for m in DearDiary.MIGRATIONS)
+                labels = [DearDiary.get_resource(id).backend for (id, _) in expected]
+                @test labels == last.(expected)
+                @test isequal(DearDiary.fetch_all(query), before)
+            finally
+                DearDiary.close_database()
+                rm(file)
+            end
+        end
     end
 end

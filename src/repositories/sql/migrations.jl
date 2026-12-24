@@ -45,6 +45,7 @@ const SQL_SELECT_SCHEMA_MIGRATIONS = """
 include("migrations/001_baseline.jl")
 include("migrations/002_model_name_rename.jl")
 include("migrations/003_iteration_parent_detach.jl")
+include("migrations/004_resource_backend_repair.jl")
 
 """
     MIGRATIONS
@@ -58,6 +59,7 @@ const MIGRATIONS = Migration[
     MIGRATION_001_BASELINE,
     MIGRATION_002_MODEL_NAME_RENAME,
     MIGRATION_003_ITERATION_PARENT_DETACH,
+    MIGRATION_004_RESOURCE_BACKEND_REPAIR,
 ]
 
 """

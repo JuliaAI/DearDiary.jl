@@ -119,27 +119,30 @@ function update_resource(
         return Unprocessable
     end
 
-    # If new bytes were supplied, route them through the configured store. For non-inline
-    # backends this writes a fresh artifact at a new URI; the old artifact is deleted only
-    # after the UPDATE commits so a write failure leaves the row pointing at the old bytes.
-    new_uri = nothing
-    new_size = nothing
-    new_hash = nothing
-    new_inline_bytes = nothing
-    store = current_artifact_store()
-    if !(isnothing(data))
-        write_result = write_artifact(store, data)
-        new_uri = write_result.uri
-        new_size = write_result.size_bytes
-        new_hash = write_result.content_hash
-        new_inline_bytes = (store isa InlineStore) ? (Vector{UInt8}(data)) : UInt8[]
-    end
-
     should_be_updated = compare_object_fields(
         resource; name=name, description=description, data=data
     )
     if !should_be_updated
         return Updated
+    end
+
+    # If new bytes were supplied, route them through the configured store, which may not be
+    # the one that holds the old bytes. For non-inline backends this writes a fresh artifact
+    # at a new URI; the old artifact is deleted only after the UPDATE commits so a write
+    # failure leaves the row pointing at the old bytes.
+    new_backend = nothing
+    new_uri = nothing
+    new_size = nothing
+    new_hash = nothing
+    new_inline_bytes = nothing
+    if !(isnothing(data))
+        store = current_artifact_store()
+        write_result = write_artifact(store, data)
+        new_backend = backend_id(store)
+        new_uri = write_result.uri
+        new_size = write_result.size_bytes
+        new_hash = write_result.content_hash
+        new_inline_bytes = (store isa InlineStore) ? (Vector{UInt8}(data)) : UInt8[]
     end
 
     result = update(
@@ -148,24 +151,39 @@ function update_resource(
         name=name,
         description=description,
         data=new_inline_bytes,
+        backend=new_backend,
         uri=new_uri,
         size_bytes=new_size,
         content_hash=new_hash,
     )
 
-    # After a successful update with new bytes, the old artifact in the external store is
-    # orphaned; drop it. Inline-backed rows are no-ops because the bytes lived in the row.
-    if result === Updated && !(isnothing(data)) && !(isempty(resource.uri))
-        delete_artifact(store, resource.uri)
+    # After a successful update with new bytes, the old artifact is orphaned; drop it.
+    if result === Updated && !(isnothing(data))
+        _remove_stored_bytes(resource)
     end
     return result
+end
+
+# Bytes written before a backend switch may be in a store that is gone by now. Failing to
+# remove those is logged with their URI, so it does not block the change to the row.
+function _remove_stored_bytes(resource::Resource)::Nothing
+    reason = "the store refused the delete"
+    try
+        delete_artifact(artifact_store_for(resource), resource.uri) && return nothing
+    catch exception
+        resource.backend == backend_id(current_artifact_store()) && rethrow()
+        reason = first(split(sprint(showerror, exception), '\n'))
+    end
+    @warn "The stored bytes of resource $(resource.id) were not removed" uri = resource.uri reason
+    return nothing
 end
 
 """
     delete_resource(id::AbstractString)::Bool
 
 Delete a [`Resource`](@ref) record. For non-inline backends the underlying artifact bytes
-are removed from the store first; inline-backed rows take their bytes down with the row.
+are removed first from the store that holds them; inline-backed rows take their bytes down
+with the row.
 
 The delete is refused (returns `false`) while a [`ModelVersion`](@ref) points at the
 artifact; delete or re-point those versions first.
@@ -182,10 +200,7 @@ function delete_resource(id::AbstractString)::Bool
         return false
     end
 
-    if !(isempty(resource.uri))
-        store = current_artifact_store()
-        delete_artifact(store, resource.uri)
-    end
+    _remove_stored_bytes(resource)
     return delete(Resource, id)
 end
 
@@ -193,9 +208,10 @@ end
     read_resource_data(id::AbstractString)::Optional{Vector{UInt8}}
 
 Return the raw bytes of the [`Resource`](@ref) identified by `id`, fetching them from the
-configured backend. For inline-backed rows this returns `resource.data`; for external
-backends it dereferences `resource.uri` through the trait. Returns `nothing` when the row
-does not exist.
+backend that holds them, which is not always the configured one. For inline-backed rows this
+returns `resource.data`; for external backends it dereferences `resource.uri` through the
+trait. Returns `nothing` when the row does not exist, and throws an `ArgumentError` for bytes
+in S3 when no S3 settings are loaded.
 """
 function read_resource_data(id::AbstractString)::Optional{Vector{UInt8}}
     resource = get_resource(id)
@@ -203,11 +219,8 @@ function read_resource_data(id::AbstractString)::Optional{Vector{UInt8}}
         return nothing
     end
 
-    store = current_artifact_store()
-    if store isa InlineStore
-        return (isnothing(resource.data)) ? UInt8[] : (Vector{UInt8}(resource.data))
-    end
-    return read_artifact(store, resource.uri, resource.data)
+    inline_bytes = (isnothing(resource.data)) ? UInt8[] : resource.data
+    return read_artifact(artifact_store_for(resource), resource.uri, inline_bytes)
 end
 
 """

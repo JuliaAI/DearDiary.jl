@@ -14,10 +14,11 @@ Fields
   in list results, which never load the column.
 - `created_date::DateTime`: The date and time when the resource was created.
 - `updated_date::Optional{DateTime}`: The date and time when the resource was last updated.
-- `backend::String`: Short backend identifier (`"inline"`, `"filesystem"`, `"s3"`). Drives
-  dispatch on the [`AbstractArtifactStore`](@ref) trait.
+- `backend::String`: Short identifier (`"inline"`, `"filesystem"`, `"s3"`) of the backend
+  that holds the bytes.
 - `uri::String`: Stable pointer at the canonical bytes (`"file:///..."`, `"s3://..."`).
-  Empty string when `backend == "inline"` (the bytes are inline in `data`).
+  Selects the [`AbstractArtifactStore`](@ref) they are read from. Empty string when
+  `backend == "inline"` (the bytes are inline in `data`).
 - `size_bytes::Int64`: Exact byte count of the artifact. Surfaced in list endpoints without
   materialising the BLOB.
 - `content_hash::String`: Lower-case sha256 hex digest of the bytes.

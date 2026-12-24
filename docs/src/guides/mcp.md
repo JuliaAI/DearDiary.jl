@@ -76,7 +76,8 @@ claude mcp add deardiary -- julia --project=/path/to/env -e \
 A local database has no accounts, so the tools act as the default administrator. DuckDB
 lets one process at a time open a database file: a call fails while a training script has
 the file open, and the script can't open it during a call. The tool error says so. To
-work with runs while they train, use a server.
+work with runs while they train, use a server. Artifacts stored in S3 also need a server,
+because the S3 settings are read from its env file.
 
 ## Use a running server
 

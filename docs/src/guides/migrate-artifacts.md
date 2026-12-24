@@ -15,3 +15,6 @@ DearDiary.migrate_artifacts!()
 
 The pass is idempotent and restartable: already-migrated rows carry a non-`inline` `backend`
 value and are skipped, and a row that fails keeps its `inline` value for the next run.
+
+Inline artifacts stay readable after the switch, and the server can stay in use during the
+pass. An artifact that is replaced while its bytes are being copied keeps the new content.

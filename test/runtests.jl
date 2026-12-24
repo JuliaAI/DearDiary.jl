@@ -92,6 +92,7 @@ include("artifacts/store.jl")
 include("artifacts/filesystem.jl")
 include("artifacts/s3.jl")
 include("artifacts/migrate.jl")
+include("artifacts/switch.jl")
 
 include("reproducibility/snapshot.jl")
 

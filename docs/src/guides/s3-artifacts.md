@@ -113,8 +113,7 @@ DearDiary.migrate_artifacts!()
 
 Per-row failures (a dropped connection, an AWS 503, and similar) are logged and skipped. The offending row
 keeps its `backend = "inline"` value and is retried on the next invocation. Already-migrated
-rows are detected by their `backend` field and skipped, so re-running picks up where it
-stopped.
+rows are skipped, so re-running picks up where it stopped.
 
 ## Cost and operational notes
 

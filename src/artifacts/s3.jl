@@ -45,6 +45,23 @@ function S3Store(;
     return S3Store(bucket, endpoint, region, access_key, secret_key, http_transport)
 end
 
+"""
+    S3Store(config::APIConfig; bucket=config.artifact_s3_bucket)
+
+Build the store from the `DEARDIARY_ARTIFACT_S3_*` settings in `config`.
+"""
+function S3Store(
+    config::APIConfig; bucket::AbstractString=config.artifact_s3_bucket
+)::S3Store
+    return S3Store(;
+        bucket=bucket,
+        endpoint=config.artifact_s3_endpoint,
+        region=config.artifact_s3_region,
+        access_key=config.artifact_s3_access_key,
+        secret_key=config.artifact_s3_secret_key,
+    )
+end
+
 backend_id(::S3Store)::String = "s3"
 
 const S3_URI_PREFIX = "s3://"
@@ -139,6 +156,10 @@ function _key_from_uri(store::S3Store, uri::AbstractString)::String
         )
     end
     return rest[((length(prefix)) + 1):end]
+end
+
+function _bucket_from_uri(uri::AbstractString)::String
+    return first(split(chopprefix(uri, S3_URI_PREFIX), '/'; limit=2))
 end
 
 function _s3_request(

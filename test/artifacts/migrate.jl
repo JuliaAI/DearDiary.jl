@@ -1,3 +1,18 @@
+# Runs `during` once the copy is written, like a request that arrives during a slow upload.
+struct InterruptedStore <: DearDiary.AbstractArtifactStore
+    store::DearDiary.FilesystemStore
+    during::Function
+end
+DearDiary.backend_id(target::InterruptedStore) = DearDiary.backend_id(target.store)
+function DearDiary.write_artifact(target::InterruptedStore, data::AbstractVector{UInt8})
+    result = DearDiary.write_artifact(target.store, data)
+    target.during()
+    return result
+end
+function DearDiary.delete_artifact(target::InterruptedStore, uri::AbstractString)
+    return DearDiary.delete_artifact(target.store, uri)
+end
+
 @testset verbose = true "migrate_artifacts!" begin
     @testset "refuses when target is InlineStore" begin
         result = mktempdir() do _
@@ -71,6 +86,46 @@
 
                 @test first.migrated == 1
                 @test second.migrated == 0
+            finally
+                DearDiary.close_database()
+                rm("migrate_test.db"; force=true)
+            end
+        end
+    end
+
+    @testset "a change made during the copy wins" begin
+        mktempdir() do root
+            DearDiary.initialize_database(; file_name="migrate_test.db")
+            try
+                user = DearDiary.get_user_by_username("default")
+                project_id, _ = DearDiary.create_project(user.id, "Migrate Project")
+                experiment_id, _ = DearDiary.create_experiment(
+                    project_id, DearDiary.IN_PROGRESS, "Migrate Experiment"
+                )
+                files() = [name for (_, _, names) in walkdir(root) for name in names]
+
+                replaced_id, _ = DearDiary.create_resource(experiment_id, "a", UInt8[0x01])
+                target = InterruptedStore(
+                    DearDiary.FilesystemStore(root),
+                    () -> DearDiary.update_resource(
+                        replaced_id, nothing, nothing, UInt8[0x02, 0x03]
+                    ),
+                )
+                result = DearDiary.migrate_artifacts!(target)
+                @test (result.migrated, result.skipped, result.failed) == (0, 1, 0)
+                @test DearDiary.read_resource_data(replaced_id) == UInt8[0x02, 0x03]
+                @test isempty(files())
+                @test DearDiary.delete_resource(replaced_id)
+
+                deleted_id, _ = DearDiary.create_resource(experiment_id, "b", UInt8[0x01])
+                target = InterruptedStore(
+                    DearDiary.FilesystemStore(root),
+                    () -> DearDiary.delete_resource(deleted_id),
+                )
+                result = DearDiary.migrate_artifacts!(target)
+                @test (result.migrated, result.skipped, result.failed) == (0, 1, 0)
+                @test isnothing(DearDiary.get_resource(deleted_id))
+                @test isempty(files())
             finally
                 DearDiary.close_database()
                 rm("migrate_test.db"; force=true)

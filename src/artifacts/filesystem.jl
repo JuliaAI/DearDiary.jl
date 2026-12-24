@@ -80,3 +80,6 @@ function _path_from_uri(uri::AbstractString)::String
     end
     return uri[((length(FILE_URI_PREFIX)) + 1):end]
 end
+
+# The inverse of the `<root>/<aa>/<uuid>` layout that `write_artifact` uses.
+_root_from_uri(uri::AbstractString)::String = dirname(dirname(_path_from_uri(uri)))

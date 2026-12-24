@@ -106,6 +106,8 @@
                 name="Updated Resource",
                 description="This is an updated resource.",
                 data=UInt8[0x0D, 0x0E, 0x0F],
+                backend="filesystem",
+                uri="file:///artifacts/ab/abcd",
             )
 
             @test update_result === DearDiary.Updated
@@ -114,6 +116,8 @@
             @test resource.name == "Updated Resource"
             @test resource.description == "This is an updated resource."
             @test resource.data == UInt8[0x0D, 0x0E, 0x0F]
+            @test resource.backend == "filesystem"
+            @test resource.uri == "file:///artifacts/ab/abcd"
             @test resource.updated_date isa DateTime
         end
 

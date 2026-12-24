@@ -5,8 +5,8 @@ Return value of [`migrate_artifacts!`](@ref).
 
 Fields
 - `migrated::Int64`: Number of rows successfully moved off the inline backend.
-- `skipped::Int64`: Number of rows that were already on a non-inline backend at scan time
-  (typical when a previous pass was interrupted partway through).
+- `skipped::Int64`: Number of rows that another request moved, replaced, or deleted during
+  the pass. Their newer state is kept, and a row that is still inline moves on the next pass.
 - `failed::Int64`: Number of rows where the move could not be completed. Each failure is
   logged via `@error` so the operator can inspect the offending row.
 """
@@ -19,9 +19,9 @@ end
 """
     migrate_artifacts!(target::AbstractArtifactStore = current_artifact_store())::MigrateArtifactsResult
 
-Walk every [`Resource`](@ref) row whose `backend == "inline"`, replay its inline bytes
-through `target`, and update the row to point at the new artifact. Use this for one-shot
-backfill after switching `DEARDIARY_ARTIFACT_BACKEND` away from `"inline"`:
+Walk every [`Resource`](@ref) row whose bytes are inline, replay them through `target`, and
+update the row to point at the new artifact. Use this for one-shot backfill after switching
+`DEARDIARY_ARTIFACT_BACKEND` away from `"inline"`:
 
 ```julia
 using DearDiary
@@ -29,9 +29,11 @@ DearDiary.run(; env_file=".env")
 DearDiary.migrate_artifacts!()   # uses the now-configured target store
 ```
 
-The migration is **idempotent and restartable**: rows that have already been migrated have a
-different `backend` value and are skipped on subsequent passes. A row that fails (e.g. S3
-returns 503) is left untouched, so re-running the function picks up where it stopped.
+The migration is **idempotent and restartable**: rows that have already been migrated are no
+longer inline, so subsequent passes leave them alone. A row that fails (e.g. S3 returns 503)
+is left untouched, so re-running the function picks up where it stopped. The server can stay
+in use meanwhile: an artifact that is replaced while its bytes are being copied keeps the new
+content.
 
 Refuses to do anything when `target` is itself a [`InlineStore`](@ref): there is nowhere to
 move the bytes to.
@@ -53,7 +55,7 @@ function migrate_artifacts!(
 
     db = get_database()
     ids = execute_query(
-        db, "SELECT id FROM resource WHERE backend = 'inline' ORDER BY created_date"
+        db, "SELECT id FROM resource WHERE uri = '' ORDER BY created_date"
     ) do rows
         [row.id for row in Tables.namedtupleiterator(rows)]
     end
@@ -65,7 +67,7 @@ function migrate_artifacts!(
 
     for id in ids
         resource = fetch(Resource, id)
-        if (isnothing(resource)) || resource.backend != "inline"
+        if (isnothing(resource)) || !(isempty(resource.uri))
             skipped += 1
             continue
         end
@@ -74,8 +76,9 @@ function migrate_artifacts!(
         try
             write_result = write_artifact(target, bytes)
             # Commit the move in a single UPDATE: flip the backend, point at the new URI,
-            # blank out the inline bytes (an empty BLOB), and stamp the metadata columns.
-            execute_statement(
+            # blank out the inline bytes (an empty BLOB), and stamp the metadata columns. It
+            # matches only while the row still holds the bytes that were copied.
+            moved = execute_query(
                 db,
                 """
                 UPDATE resource
@@ -85,7 +88,7 @@ function migrate_artifacts!(
                     content_hash = :content_hash,
                     data = :data,
                     updated_date = :updated_date
-                WHERE id = :id
+                WHERE id = :id AND uri = '' AND content_hash = :copied_hash
                 """,
                 (
                     backend=target_backend,
@@ -95,9 +98,17 @@ function migrate_artifacts!(
                     data=UInt8[],
                     updated_date=(string(now())),
                     id=id,
+                    copied_hash=resource.content_hash,
                 ),
-            )
-            migrated += 1
+            ) do result
+                first(Tables.namedtupleiterator(result)).Count == 1
+            end
+            if moved
+                migrated += 1
+            else
+                delete_artifact(target, write_result.uri)
+                skipped += 1
+            end
         catch err
             @error "migrate_artifacts!: failed for resource $(id)" exception = err
             failed += 1

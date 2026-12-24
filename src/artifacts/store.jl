@@ -5,8 +5,9 @@ Marker abstract supertype for pluggable artifact backends. Concrete subtypes
 ([`InlineStore`](@ref), [`FilesystemStore`](@ref), [`S3Store`](@ref)) implement
 [`write_artifact`](@ref), [`read_artifact`](@ref), and [`delete_artifact`](@ref).
 
-Service code never instantiates a store directly. It calls [`current_artifact_store`](@ref),
-which reads the active [`APIConfig`](@ref) and dispatches to the configured backend.
+Service code never instantiates a store directly. New bytes go to
+[`current_artifact_store`](@ref), the backend selected by the active [`APIConfig`](@ref).
+Stored bytes are reached through [`artifact_store_for`](@ref), the backend that holds them.
 """
 abstract type AbstractArtifactStore end
 
@@ -112,16 +113,38 @@ function artifact_store_for(config::APIConfig)::AbstractArtifactStore
     elseif backend == "filesystem"
         return FilesystemStore(config.artifact_fs_root)
     elseif backend == "s3"
-        return S3Store(;
-            bucket=config.artifact_s3_bucket,
-            endpoint=config.artifact_s3_endpoint,
-            region=config.artifact_s3_region,
-            access_key=config.artifact_s3_access_key,
-            secret_key=config.artifact_s3_secret_key,
-        )
+        return S3Store(config)
     end
     @warn "Unknown DEARDIARY_ARTIFACT_BACKEND '$(backend)', falling back to inline"
     return InlineStore()
+end
+
+"""
+    artifact_store_for(resource::Resource)::AbstractArtifactStore
+
+Return the [`AbstractArtifactStore`](@ref) that holds the bytes of `resource`, whichever
+backend is configured now. `resource.uri` decides: it names the file or the bucket the bytes
+were written to, so they are found after the backend, its root, or its bucket changes.
+
+Objects in S3 also need the `DEARDIARY_ARTIFACT_S3_*` settings. An `ArgumentError` is thrown
+when the active [`APIConfig`](@ref) does not have them.
+"""
+function artifact_store_for(resource::Resource)::AbstractArtifactStore
+    global _DEARDIARY_APICONFIG
+    config = _DEARDIARY_APICONFIG
+    uri = resource.uri
+    if isempty(uri)
+        return InlineStore()
+    elseif startswith(uri, FILE_URI_PREFIX)
+        return FilesystemStore(_root_from_uri(uri))
+    elseif isnothing(config) || isempty(config.artifact_s3_endpoint)
+        throw(
+            ArgumentError(
+                "'$(uri)' needs the DEARDIARY_ARTIFACT_S3_* settings, which are not loaded"
+            ),
+        )
+    end
+    return S3Store(config; bucket=_bucket_from_uri(uri))
 end
 
 """
